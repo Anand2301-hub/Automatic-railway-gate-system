@@ -1,0 +1,89 @@
+#include <Servo.h>
+
+Servo gate;
+
+// IR sensor pins
+const int IR_ENTRY = 2;   // Train approaching (closes gate)
+const int IR_EXIT = 3;    // Train leaving (opens gate)
+
+// Servo positions
+const int GATE_OPEN = 90;
+const int GATE_CLOSED = 0;
+
+// Boolean flags
+bool gateIsClosed = false;
+bool trainOnTrack = false;
+
+void setup() {
+  gate.attach(9);
+  
+  // Set IR sensor pins
+  pinMode(IR_ENTRY, INPUT);
+  pinMode(IR_EXIT, INPUT);
+  
+  // Start with gate OPEN and STOPPED
+  gate.write(GATE_OPEN);
+  delay(500);
+  gate.detach();  // DETACH STOPS ALL SERVO MOVEMENT!
+  
+  Serial.begin(9600);
+  Serial.println("=== AUTOMATIC RAILWAY GATE SYSTEM ===");
+  Serial.println("System Ready - Gate is OPEN");
+  Serial.println("Waiting for train...");
+}
+
+void loop() {
+  // Read both sensors
+  int entrySensor = digitalRead(IR_ENTRY);
+  int exitSensor = digitalRead(IR_EXIT);
+  
+  // SCENARIO 1: Train APPROACHING (Entry sensor detects)
+  // Close the gate
+  if (entrySensor == LOW && !gateIsClosed) {
+    Serial.println("\n🚂 TRAIN APPROACHING! Closing gate...");
+    
+    gate.attach(9);           // Re-attach servo
+    gate.write(GATE_CLOSED);  // Move to closed position (0°)
+    delay(500);               // Wait for movement
+    gate.detach();            // DETACH - SERVO STOPS!
+    
+    gateIsClosed = true;
+    trainOnTrack = true;
+    
+    Serial.println("✓ Gate CLOSED - Train is passing");
+    Serial.println("Waiting for train to reach exit sensor...");
+  }
+  
+  // SCENARIO 2: Train LEAVING (Exit sensor detects)
+  // Open the gate immediately
+  if (exitSensor == LOW && gateIsClosed && trainOnTrack) {
+    Serial.println("\n🚂 Train reached EXIT sensor! Opening gate...");
+    
+    gate.attach(9);          // Re-attach servo
+    gate.write(GATE_OPEN);   // Move to open position (90°)
+    delay(500);              // Wait for movement
+    gate.detach();           // DETACH - SERVO STOPS!
+    
+    gateIsClosed = false;
+    trainOnTrack = false;
+    
+    Serial.println("✓ Gate OPEN - Safe to cross");
+    Serial.println("Waiting for next train...");
+  }
+  
+  // Debug output every 2 seconds
+  static unsigned long lastPrint = 0;
+  if (millis() - lastPrint > 2000) {
+    Serial.print("Status - Gate: ");
+    Serial.print(gateIsClosed ? "CLOSED" : "OPEN");
+    Serial.print(" | Train: ");
+    Serial.print(trainOnTrack ? "ON TRACK" : "NO TRAIN");
+    Serial.print(" | IR1: ");
+    Serial.print(entrySensor == LOW ? "DETECT" : "CLEAR");
+    Serial.print(" | IR2: ");
+    Serial.println(exitSensor == LOW ? "DETECT" : "CLEAR");
+    lastPrint = millis();
+  }
+  
+  delay(50);
+}
